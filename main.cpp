@@ -268,7 +268,7 @@ public:
         bool found = false;
         dragging = false;
         //goto last safe position
-        if ( not isOnGrid() or not hasSnapPos()) {
+        if ( ! isOnGrid() || ! hasSnapPos()) {
             x = restx;
             y = resty;
             if (restHorizontal != horizontal) {
@@ -330,7 +330,7 @@ public:
             //refresh the grid
             for (int i = 0; i < 10; i++) {
                 for (int j = 0; j < 10; j++) {
-                    if (myGrid.grid[i][j] == 'h' or myGrid.grid[i][j] == '0'+tag) {
+                    if (myGrid.grid[i][j] == 'h' || myGrid.grid[i][j] == '0'+tag) {
                         myGrid.grid[i][j] = '.';
                     }
                 }
@@ -520,7 +520,7 @@ bool checkGrid (Grid grid) {
     for (int i = 0; i < 10; i++) {
         for (int j = 0; j < 10; j++) {
             if (grid.grid[i][j] != '.') {
-                if (not isIn(grid.grid[i][j], seen)) {
+                if (! isIn(grid.grid[i][j], seen)) {
                     seen.push_back(grid.grid[i][j]);
                 }
             }
@@ -806,7 +806,7 @@ void BoatArrangement (Button& readyButton, Effect& redScreen) {
 
     int draggingTag = -1;
     for (int i = 0; i < boats.size(); i++) {
-        if (not boats.at(i).dragging) {
+        if (! boats.at(i).dragging) {
             boats.at(i).Draw();
         }
         else {
@@ -835,7 +835,7 @@ void Battle (Button& sendButton,Button& unselectButton,Effect& redScreen,Effect&
         once = false;
     }
     //wait for other send (maybe premove later)
-    if (!(won or lost)) {
+    if (!(won || lost)) {
         if (yourTurn) {
             DrawText("Your Turn",sWidth-MeasureText("Your Turn", 20)-40,sendButton.bounds.y-20-myGrid.cellSide,20,BLACK);
             sendButton.Activate();
@@ -858,7 +858,7 @@ void Battle (Button& sendButton,Button& unselectButton,Effect& redScreen,Effect&
             if (unselectButton.IsClicked()) {
                 selectedPos = false;
             }
-            if ((sendButton.IsClicked() or IsKeyPressed(KEY_ENTER) ) && selectedPos) {
+            if ((sendButton.IsClicked() || IsKeyPressed(KEY_ENTER) ) && selectedPos) {
                 sf::Packet p;
                 p << "STRIKE" << strikePos.x << strikePos.y;
                 sock.send(p);
@@ -913,7 +913,7 @@ void Battle (Button& sendButton,Button& unselectButton,Effect& redScreen,Effect&
         DrawRectangle(0,0,sWidth,sHeight,Fade(GREEN,alpha));
 
     }
-    if (lost or won) {
+    if (lost || won) {
         DrawRectangle(0,0,sWidth,sHeight,Fade(BLACK,0.4f));
     }
     if (lost) DrawText("YOU LOST", sWidth/2-MeasureText("YOU LOST",80)/2, sHeight/2-40, 80, RED);
