@@ -22,6 +22,7 @@ jobs:
       - name: Install dependencies
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
           & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install raylib sfml --triplet x64-windows-static
 
       - name: Configure
