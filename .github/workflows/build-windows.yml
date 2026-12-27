@@ -13,31 +13,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Identify vcpkg cache
+        id: cache-key
+        shell: pwsh
+        run: |
+          $toolHash = (Get-FileHash "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" -Algorithm SHA256).Hash
+          "value=$env:ImageVersion-$toolHash" >> $env:GITHUB_OUTPUT
+
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         uses: actions/cache/restore@v4
         with:
           path: .vcpkg-cache
-          key: windows-vcpkg-x64-windows-static-raylib-sfml3
+          key: windows-vcpkg-release-${{ steps.cache-key.outputs.value }}-${{ hashFiles('.github/vcpkg-triplets/*.cmake') }}
+
+          restore-keys: |
+            windows-vcpkg-release-
 
       - name: Install dependencies
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
-          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install raylib sfml --triplet x64-windows-static
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install "raylib[core]" "sfml[core,network]" --triplet x64-windows-static-release --overlay-triplets="$env:GITHUB_WORKSPACE/.github/vcpkg-triplets"
 
       - name: Save vcpkg binary cache
         if: steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .vcpkg-cache
-          key: windows-vcpkg-x64-windows-static-raylib-sfml3
+          key: windows-vcpkg-release-${{ steps.cache-key.outputs.value }}-${{ hashFiles('.github/vcpkg-triplets/*.cmake') }}
 
       - name: Configure
         run: >-
           cmake -S . -B build
           -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          -DVCPKG_TARGET_TRIPLET=x64-windows-static-release
+          -DVCPKG_OVERLAY_TRIPLETS="$env:GITHUB_WORKSPACE/.github/vcpkg-triplets"
           -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
 
       - name: Build
