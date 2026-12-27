@@ -18,10 +18,19 @@ vector <char> boatIndexes;
 
 int TURN = 0;
 int boatQuantities[5] = {3,3,2,1,1};
-int target = 0;
 
+int calcTarg () {
+    int counter = 0;
+    for (int i = 0; i < 5; i++) {
+        counter += boatQuantities[i]*(i+1);
+    }
+    return counter;
+}
+
+const int target = calcTarg();
 bool debug = false;
 
+bool once = true;
 bool locked = false;
 bool selectedPos = false;
 bool menu = true;
@@ -33,8 +42,20 @@ bool ready = false;
 bool opponentReady = false;
 bool gotEnemyGrid = false;
 bool yourTurn = false;
+bool sunk = false;
+bool searching = false;
+bool listening = false;
+
+double lastBeacon = -1;
+int counter = 0;
+
 bool won = false;
 bool lost = false;
+
+bool disconnected = false;
+
+
+
 constexpr int targetFPS = 60;
 
 
@@ -48,6 +69,21 @@ float minDimension = min(sWidth, sHeight);
 float cw = minDimension/12;
 float gsy = cw,gsx = abs(sWidth-sHeight)/2-2*cw;
 
+class vector2 {
+public:
+    int x = -1, y = -1;
+
+    vector2(int x = -1, int y = -1) : x(x), y(y) {}
+    bool operator== (const vector2& other) const {
+        return x == other.x && y == other.y;
+    }
+
+    bool operator!= (const vector2& other) const {
+        return !(*this == other); //this è un pointer al vector2 corrente con *this estrai il valore
+    }
+};
+
+vector2 sunkLines[10][2];
 
 class Grid {
     float side;
@@ -112,6 +148,21 @@ public:
             }
         }
     }
+    void DrawSunkLines () {
+        float thick = max(2.0f, cellSide * 0.1f);
+        for (int i = 0; i < 10; i++) {
+            if (sunkLines[i][0] != vector2(-1,-1) && sunkLines[i][1] != vector2(-1,-1)) {
+                float x1 = startX + cellSide * (sunkLines[i][0].x + 0.2f);
+                float y1 = startY + cellSide * (sunkLines[i][0].y + 0.5f);
+
+                float x2 = startX + cellSide * (sunkLines[i][1].x + 0.8f);
+                float y2 = startY + cellSide * (sunkLines[i][1].y + 0.5f);
+
+                DrawLineEx({x1, y1}, {x2, y2}, thick, GREEN);
+            }
+        }
+
+    }
     //I kwnow I could make it more efficient
     void HighlightMouse () {
         for (int i = 0; i < 10; i++) {
@@ -135,7 +186,7 @@ public:
             DrawText(TextFormat("%d",i+1), cx + 10 , startY - cellSide , cellSide, BLACK);
         }
     }
-    void DrawLoop (const vector<void(*)(int, int)>& functions) {
+    void DrawLoop (const vector<void(*)(int, int)>& functions) { //this was to optimize searching to the grid multiple timese for different actions
         for (int i = 0; i < 10; i++) {
             for (int j = 0; j < 10; j++) {
                 for (int k = 0; k < functions.size(); k++) {
@@ -145,8 +196,8 @@ public:
         }
     }
 };
+
 Grid myGrid = {gsx,gsy,cw*10};
-Grid enemyGrid = myGrid; //this will be overwritten and mede const
 Grid selectorGrid = {gsx,gsy,cw*10};
 
 bool PosOnGrid (int x, int y) {
@@ -157,16 +208,7 @@ bool PosOnGrid (int x, int y) {
     return false;
 }
 
-class vector2 {
-    public:
-    int x,y;
-    vector2 (int x, int y) {
-        this->x = x;
-        this->y = y;
-    }
-};
 
-vector2 strikePos = {-1,-1};
 
 class Ship  {
     float shipPad = 4.0f; // margine in pixel dai bordi della cella
@@ -572,15 +614,15 @@ bool CheckWin (char controlGrid [10][10], char strikeGrid[10][10]) {
     }
     return target == count;
 }
-bool CheckFallen (vector2 sPos, Grid& enemyGrid,Grid& selectorgrid) { //this shouldn't use the boats
-    if (ChekStrike(sPos, enemyGrid)) {
-        char tag = enemyGrid.grid[sPos.x][sPos.y];
+bool CheckFallen (vector2 sPos, Grid& grid) { //this shouldn't use the boats
+    if (ChekStrike(sPos, grid)) {
+        char tag = grid.grid[sPos.x][sPos.y];
         int countS = 0;
         for (int i = 0; i < 10 ; i++) {
-            if (enemyGrid.grid[i][sPos.y] == tag && selectorgrid.strikeGrid[i][sPos.y] == 'x') {
+            if (grid.grid[i][sPos.y] == tag && grid.strikeGrid[i][sPos.y] == 'x') {
                 countS++;
             }
-            if (enemyGrid.grid[sPos.x][i] == tag && selectorgrid.strikeGrid[sPos.x][i] == 'x') {
+            if (grid.grid[sPos.x][i] == tag && grid.strikeGrid[sPos.x][i] == 'x') {
                 countS++;
             }
         }
@@ -589,7 +631,13 @@ bool CheckFallen (vector2 sPos, Grid& enemyGrid,Grid& selectorgrid) { //this sho
     return false;
 }
 
-bool once = true;
+
+
+
+vector2 yourStrikePos = {-1,-1};
+
+
+
 
 void StartingMenu (TextButton& startButton,TextButton& hostButton) {
     startButton.Draw();
@@ -610,9 +658,7 @@ constexpr unsigned short DISCOVERY_PORT = 53001;
 
 sf::TcpListener listener;
 sf::UdpSocket udpOut;
-bool listening = false;
-double lastBeacon = -1;
-int counter = 0;
+
 
 void HostMenu() {
     int dots = (counter / (targetFPS / 3)) % 3 + 1;
@@ -652,8 +698,6 @@ void HostMenu() {
 
 
 sf::UdpSocket udpIn;
-bool searching = false;
-
 
 void JoinMenu() {
     int dots = (counter / (targetFPS / 3)) % 3 + 1;
@@ -693,11 +737,13 @@ void JoinMenu() {
 void PollNetwork() {
     while (true) {
         sf::Packet in;
+        sf::Packet out;
         sf::Socket::Status st = sock.receive(in);
 
         if (st == sf::Socket::Status::NotReady) break;      // nothing left this frame
         if (st == sf::Socket::Status::Disconnected) {
             // go back to the menu
+            disconnected = true;
             break;
         }
         if (st != sf::Socket::Status::Done) break;
@@ -718,19 +764,58 @@ void PollNetwork() {
             in >> recivedStrike.y;
             if (recivedStrike.x != -1 && recivedStrike.y != -1) {
                 myGrid.strikeGrid[recivedStrike.x][recivedStrike.y] = ChekStrike(recivedStrike,myGrid) ? 'x':'o';
-            }
-            if (CheckWin(myGrid.grid, myGrid.strikeGrid)) {
-                lost = true;
+                if (ChekStrike(recivedStrike,myGrid))
+                    out << "HIT";
+                else
+                    out << "MISS";
+                out << recivedStrike.x << recivedStrike.y;
+                 (void) sock.send(out);
+                if (CheckFallen(recivedStrike,myGrid)) {
+                    out.clear();
+                    if (CheckWin(myGrid.grid, myGrid.strikeGrid)) {
+                        lost = true;
+
+                        out << "WON";
+                        (void) sock.send(out);
+                        return;
+                    }
+                    out<<"SUNK";
+                    int tag = myGrid.grid[recivedStrike.x][recivedStrike.y]-'0';
+                    vector2 start = boats.at(tag).selectedGridPos;
+                    vector2 end = boats.at(tag).horizontal
+                    ? vector2{boats.at(tag).selectedGridPos.x + boats.at(tag).w-1,boats.at(tag).selectedGridPos.y}
+                    : vector2{boats.at(tag).selectedGridPos.x ,boats.at(tag).selectedGridPos.y + boats.at(tag).h-1};
+                    out << start.x <<start.y << end.x << end.y;
+                    (void) sock.send(out);
+                }
             }
         }
-        else if (cmd == "GRID") {
-            std::string s;
-            if ((in >> s) && s.size() == 100) {
-                for (int j = 0; j < 10; j++)
-                    for (int i = 0; i < 10; i++)
-                        enemyGrid.grid[i][j] = s[j*10 + i];
-                gotEnemyGrid = true;
+        else if (cmd == "HIT") {
+            int x,y;
+            in >> x >> y;
+            selectorGrid.strikeGrid[x][y] = 'x';
+        }
+        else if (cmd == "SUNK") {
+            vector2 start {-1,-1};
+            vector2 end = {-1,-1};
+            in >> start.x >> start.y;
+            in >> end.x >> end.y;
+            for (auto & sunkLine : sunkLines) {
+                if (sunkLine[0] == vector2{-1,-1}) {
+                    sunkLine[0] = start;
+                    sunkLine[1] = end;
+                    break;
+                }
             }
+            sunk = true;
+        }
+        else if (cmd == "MISS") {
+            int x,y;
+            in >> x >> y;
+            selectorGrid.strikeGrid[x][y] = 'o';
+        }
+        else if (cmd == "WON") {
+            won = true;
         }
     }
 }
@@ -854,8 +939,17 @@ void Battle (TextButton& sendButton,TextButton& unselectButton,Effect& redScreen
         once = false;
     }
     //wait for other send (maybe premove later)
+    if (won) {
+        sendButton.Deactivate();
+        unselectButton.Deactivate();
+    }
+    else if (sunk) {
+        TimerStart(&greenScreen,targetFPS*1);
+        sunk = false;
+    }
     if (!(won || lost)) {
         if (yourTurn) {
+
             DrawText("Your Turn",sWidth-MeasureText("Your Turn", 20)-40,sendButton.bounds.y-20-myGrid.cellSide,20,BLACK);
             sendButton.Activate();
             unselectButton.Activate();
@@ -868,7 +962,8 @@ void Battle (TextButton& sendButton,TextButton& unselectButton,Effect& redScreen
                 for (int i = 0; i < 10; i++) {
                     for (int j = 0; j < 10; j++) {
                         if (selectorGrid.strikeGrid[i][j] == 'm') {
-                            strikePos = {i,j};
+
+                            yourStrikePos = {i,j};
                             selectedPos = true;
                         }
                     }
@@ -879,18 +974,8 @@ void Battle (TextButton& sendButton,TextButton& unselectButton,Effect& redScreen
             }
             if ((sendButton.IsClicked() || IsKeyPressed(KEY_ENTER) ) && selectedPos) {
                 sf::Packet p;
-                p << "STRIKE" << strikePos.x << strikePos.y;
+                p << "STRIKE" << yourStrikePos.x << yourStrikePos.y;
                 (void) sock.send(p);
-                selectorGrid.strikeGrid[strikePos.x][strikePos.y] = ChekStrike(strikePos,enemyGrid) ? 'x':'o';
-                if (CheckWin(enemyGrid.grid, selectorGrid.strikeGrid)) {
-                    won = true;
-                    sendButton.Deactivate();
-                    unselectButton.Deactivate();
-                }
-                else if (CheckFallen(strikePos,enemyGrid,selectorGrid)) {
-                    TimerStart(&greenScreen,targetFPS*1);
-                    DrawText("HIT AND SUNK", sWidth/2-MeasureText("HIT AND SUNK",60)/2, sHeight/2-30, 60, BLUE);
-                }
                 selectedPos = false;
                 yourTurn = false;
             }
@@ -926,7 +1011,7 @@ void Battle (TextButton& sendButton,TextButton& unselectButton,Effect& redScreen
     }
     myGrid.DrawStrikes();
     selectorGrid.DrawStrikes();
-
+    selectorGrid.DrawSunkLines();
     if (TimerUpdate(&redScreen)) {
         float alpha = 1.0f-(float)redScreen.elapsed/redScreen.duration;
         DrawRectangle(0,0,sWidth,sHeight,Fade(RED,alpha));
@@ -935,7 +1020,7 @@ void Battle (TextButton& sendButton,TextButton& unselectButton,Effect& redScreen
         float alpha = 1.0f-(float)greenScreen.elapsed/greenScreen.duration;
         DrawRectangle(0,0,sWidth,sHeight,Fade(GREEN,alpha));
         if (!won) {
-            DrawText("HIT AND SUNK", sWidth/2-MeasureText("HIT AND SUNK",60)/2, sHeight/2-30, 60, GREEN);
+            DrawText("HIT AND SUNK", sWidth/2-MeasureText("HIT AND SUNK",60)/2, sHeight/2-30, 60, BLUE);
         }
     }
     if (lost || won) {
@@ -961,9 +1046,6 @@ int main() {
     InitTextures();
 
     //idk how to initialize it better
-    for (int i = 0; i < 5; i++) {
-        target += boatQuantities[i]*(i+1);
-    }
 
 
     int count = 0;
@@ -1002,6 +1084,32 @@ int main() {
         PollNetwork();
         BeginDrawing();
         ClearBackground(c);
+        if (disconnected) {
+            once = true;
+            locked = false;
+            selectedPos = false;
+            menu = true;
+            arrange = false;
+            host = false;
+            join = false;
+            battle = false;
+            ready = false;
+            opponentReady = false;
+            gotEnemyGrid = false;
+            yourTurn = false;
+            sunk = false;
+            searching = false;
+            listening = false;
+
+            lastBeacon = -1;
+            counter = 0;
+
+            won = false;
+            lost = false;
+
+            sock.disconnect();
+
+        }
             if (menu) {
                 StartingMenu(joinButton,hostButton);
             }
