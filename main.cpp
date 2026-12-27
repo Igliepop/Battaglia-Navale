@@ -149,7 +149,7 @@ Grid myGrid = {gsx,gsy,cw*10};
 Grid enemyGrid = myGrid; //this will be overwritten and mede const
 Grid selectorGrid = {gsx,gsy,cw*10};
 
-bool posOnGrid (int x, int y) {
+bool PosOnGrid (int x, int y) {
     if (x >= myGrid.startX && x <= myGrid.startX + myGrid.cellSide*10 &&
         y >= myGrid.startY && y <= myGrid.startY + myGrid.cellSide*10) {
         return true;
@@ -172,16 +172,17 @@ class Ship  {
     float shipPad = 4.0f; // margine in pixel dai bordi della cella
 public:
     float x = 0,y = 0;
-    int w,h,tag;
+    int w,h; // w and h are mesured in cellSide
+    const int tag;
     bool dragging = false, horizontal = true;
     float dx = 0, dy = 0;
     Texture2D tex;
-    Ship(float x, float y, int w, int h, int tag,Texture2D tex) {
+    Ship(float x, float y, int w, int h, const int tag,Texture2D tex)
+        : tag(tag) {
         this->x = x;
         this->y = y;
         this->w = w;
         this->h = h;
-        this->tag = tag;
         this->tex = tex;
     }
 
@@ -274,7 +275,7 @@ public:
             if (restHorizontal != horizontal) {
                 Rotate90();
             }
-            if (posOnGrid(restx,resty)) {
+            if (PosOnGrid(restx,resty)) {
                 vector2 gridPos = selectGamePosition();
                 if (horizontal) {
                     for (int i = 0; i < w*h; i++) {
@@ -439,24 +440,28 @@ struct Effect {
     bool active;
     bool once = false;
 };
-class Button {
+class TextButton {
 public:
     bool active = true;
-    Rectangle bounds;
+    float x, y;
+    int fontSize;
     const char* label;
-
+    Rectangle bounds;
     Color color = LIGHTGRAY;
-    Button (Rectangle bounds, const char* label) {
-        this->bounds = bounds;
+    TextButton (float x,float y,int font, const char* label) {
+        this->x = x;
+        this->y = y;
+        this->fontSize = font;
         this->label = label;
+        bounds = {x,y,(float)MeasureText(label,font)+20,(float)font+20};
     }
     bool  IsClicked () const{
-        return CheckCollisionPointRec(GetMousePosition(), bounds) && IsMouseButtonPressed(MOUSE_LEFT_BUTTON);
+        return active && CheckCollisionPointRec(GetMousePosition(), bounds) && IsMouseButtonPressed(MOUSE_LEFT_BUTTON);
 
     }
     void Draw () const{
         DrawRectangleRec(bounds, color);
-        DrawText(label,bounds.x + 10, bounds.y + 10,bounds.height-10, CheckCollisionPointRec(GetMousePosition(), bounds) && active ? BLUE:BLACK);
+        DrawText(label,bounds.x + 10, bounds.y + 10,fontSize, CheckCollisionPointRec(GetMousePosition(), bounds) && active ? BLUE:BLACK);
     }
     void Activate () {
         active = true;
@@ -494,9 +499,6 @@ void InitTextures () {
         textures[i] = tex;
     }
 }
-void drawButton () {
-
-}
 void TimerStart(Effect *t, int duration)
 {
     t->duration = duration;
@@ -509,18 +511,18 @@ bool TimerUpdate(Effect *t)
     if (++t->elapsed >= t->duration) t->active = false;
     return t->active;
 }
-bool isIn (char x, vector <char>& y) {
+bool IsIn (char x, vector <char>& y) {
     for (int i = 0; i < y.size(); i++) {
         if (y[i] == x) return true;
     }
     return false;
 }
-bool checkGrid (Grid grid) {
+bool CheckGrid (Grid grid) {
     vector <char> seen ;
     for (int i = 0; i < 10; i++) {
         for (int j = 0; j < 10; j++) {
             if (grid.grid[i][j] != '.') {
-                if (! isIn(grid.grid[i][j], seen)) {
+                if (! IsIn(grid.grid[i][j], seen)) {
                     seen.push_back(grid.grid[i][j]);
                 }
             }
@@ -570,10 +572,26 @@ bool CheckWin (char controlGrid [10][10], char strikeGrid[10][10]) {
     }
     return target == count;
 }
+bool CheckFallen (vector2 sPos, Grid& enemyGrid,Grid& selectorgrid) { //this shouldn't use the boats
+    if (ChekStrike(sPos, enemyGrid)) {
+        char tag = enemyGrid.grid[sPos.x][sPos.y];
+        int countS = 0;
+        for (int i = 0; i < 10 ; i++) {
+            if (enemyGrid.grid[i][sPos.y] == tag && selectorgrid.strikeGrid[i][sPos.y] == 'x') {
+                countS++;
+            }
+            if (enemyGrid.grid[sPos.x][i] == tag && selectorgrid.strikeGrid[sPos.x][i] == 'x') {
+                countS++;
+            }
+        }
+        return  boats.at(tag-'0').w * boats.at(tag-'0').h == countS-1;
+    }
+    return false;
+}
 
 bool once = true;
 
-void StartingMenu (Button& startButton,Button& hostButton) {
+void StartingMenu (TextButton& startButton,TextButton& hostButton) {
     startButton.Draw();
     hostButton.Draw();
     if (startButton.IsClicked()) {
@@ -604,7 +622,7 @@ void HostMenu() {
              sHeight/2, 90, BLACK);
     counter = (counter + 1) % targetFPS;
 
-    if (!listening) {
+    if (!listening) { //una volta solo apre il listener
         if (listener.listen(TCP_PORT) == sf::Socket::Status::Done) {
             listener.setBlocking(false);
             udpOut.setBlocking(false);
@@ -618,18 +636,16 @@ void HostMenu() {
             lastBeacon = GetTime();
             sf::Packet p;
             p << "BN_HOST" << (std::uint16_t)TCP_PORT;
-            (void)udpOut.send(p, sf::IpAddress::Broadcast, DISCOVERY_PORT);
+            (void)udpOut.send(p, sf::IpAddress::Broadcast, DISCOVERY_PORT); // void serve pk la funzione manda anche un messaggio di ritorno
         }
-
         // connessione in arrivo
-        if (listener.accept(sock) == sf::Socket::Status::Done) {
+        if (listener.accept(sock) == sf::Socket::Status::Done) { //accetta il primo in coda (l'handshake vine fatto dal SO che poi mette tutto in coda al listener)
             sock.setBlocking(false);
             listener.close();
             listening = false;// passa al piazzamento
             yourTurn = true;
             host = false;
             arrange = true;
-
         }
     }
 }
@@ -640,9 +656,12 @@ bool searching = false;
 
 
 void JoinMenu() {
-    DrawText("Searching for a game...",
+    int dots = (counter / (targetFPS / 3)) % 3 + 1;
+    string msg = "Searching for a game" + string(dots, '.');
+    DrawText(msg.c_str(),
              sWidth/2 - MeasureText("Searching for a game...", 90)/2,
              sHeight/2, 90, BLACK);
+    counter = (counter + 1) % targetFPS;
 
     if (!searching) {
         if (udpIn.bind(DISCOVERY_PORT) == sf::Socket::Status::Done) {
@@ -656,12 +675,12 @@ void JoinMenu() {
     std::optional<sf::IpAddress> from;
     unsigned short fromPort;
 
-    if (udpIn.receive(in, from, fromPort) == sf::Socket::Status::Done) {
+    if (udpIn.receive(in, from, fromPort) == sf::Socket::Status::Done) { //.recive() prende gli argomenti come reference li modifica(ne scrive i valori) e ritona lo status
         std::string tag;
         std::uint16_t port;
-        if ((in >> tag >> port) && tag == "BN_HOST" && port >= 1024 && from) {
-            if (sock.connect(*from, port, sf::seconds(3)) == sf::Socket::Status::Done) {
-                sock.setBlocking(false);
+        if ((in >> tag >> port) && tag == "BN_HOST" && port >= 1024 && from) { // le porte < 1024 sono riservate
+            if (sock.connect(*from, port, sf::seconds(3)) == sf::Socket::Status::Done) { //qui l'SO fa anche l'handshake e manda l'ip del client all'host
+                sock.setBlocking(false); //*from nn è un pointer ma serve a tirare fuori il valore da std::optional
                 udpIn.unbind();
                 searching = false;
                 join = false;
@@ -734,7 +753,7 @@ void AutoArrange() {
         }
     }
 }
-void BoatArrangement (Button& readyButton, Effect& redScreen) {
+void BoatArrangement (TextButton& readyButton, Effect& redScreen) {
     if (!locked) {
         if (IsKeyPressed(KEY_A)) AutoArrange();   // debug
         for (int i = 0; i < boats.size(); i++) {
@@ -762,7 +781,7 @@ void BoatArrangement (Button& readyButton, Effect& redScreen) {
         }
     }
     if (readyButton.IsClicked()) {
-        if (checkGrid(myGrid) && !ColorIsEqual(readyButton.color, GREEN)) {
+        if (CheckGrid(myGrid) && !ColorIsEqual(readyButton.color, GREEN)) {
             readyButton.color = GREEN;
             locked = true;
             sf::Packet p;
@@ -826,7 +845,7 @@ void BoatArrangement (Button& readyButton, Effect& redScreen) {
 
 }
 
-void Battle (Button& sendButton,Button& unselectButton,Effect& redScreen,Effect& greenScreen) {
+void Battle (TextButton& sendButton,TextButton& unselectButton,Effect& redScreen,Effect& greenScreen) {
     if (once) {
         InitGrid(selectorGrid);
         myGrid.startX  = selectorGrid.startX + selectorGrid.cellSide*10 + selectorGrid.cellSide;
@@ -861,12 +880,16 @@ void Battle (Button& sendButton,Button& unselectButton,Effect& redScreen,Effect&
             if ((sendButton.IsClicked() || IsKeyPressed(KEY_ENTER) ) && selectedPos) {
                 sf::Packet p;
                 p << "STRIKE" << strikePos.x << strikePos.y;
-                sock.send(p);
+                (void) sock.send(p);
                 selectorGrid.strikeGrid[strikePos.x][strikePos.y] = ChekStrike(strikePos,enemyGrid) ? 'x':'o';
                 if (CheckWin(enemyGrid.grid, selectorGrid.strikeGrid)) {
                     won = true;
                     sendButton.Deactivate();
                     unselectButton.Deactivate();
+                }
+                else if (CheckFallen(strikePos,enemyGrid,selectorGrid)) {
+                    TimerStart(&greenScreen,targetFPS*1);
+                    DrawText("HIT AND SUNK", sWidth/2-MeasureText("HIT AND SUNK",60)/2, sHeight/2-30, 60, BLUE);
                 }
                 selectedPos = false;
                 yourTurn = false;
@@ -911,7 +934,9 @@ void Battle (Button& sendButton,Button& unselectButton,Effect& redScreen,Effect&
     if (TimerUpdate(&greenScreen)) {
         float alpha = 1.0f-(float)greenScreen.elapsed/greenScreen.duration;
         DrawRectangle(0,0,sWidth,sHeight,Fade(GREEN,alpha));
-
+        if (!won) {
+            DrawText("HIT AND SUNK", sWidth/2-MeasureText("HIT AND SUNK",60)/2, sHeight/2-30, 60, GREEN);
+        }
     }
     if (lost || won) {
         DrawRectangle(0,0,sWidth,sHeight,Fade(BLACK,0.4f));
@@ -959,12 +984,18 @@ int main() {
     //Rectangle source = {0,0,(float)bg.width,(float)bg.height};
     //Rectangle dest = { myGrid.startX, myGrid.startY, myGrid.side, myGrid.side };
 
-    Button joinButton = {{sWidth/2-((float)MeasureText("JOIN",90)-15)/2,sHeight/2-45,(float)MeasureText("JOIN",90)-6,90},"JOIN"};
-    Button startButton = {{sWidth/2-((float)MeasureText("JOIN",90)-15)/2,sHeight/2-45,(float)MeasureText("JOIN",90)-15,90},"JOIN"};
-    Button hostButton = {{sWidth/2-((float)MeasureText("HOST",90)-15)/2,sHeight/2+110,(float)MeasureText("HOST",90)-15,90},"HOST"};
-    Button readyButton = {{sWidth-myGrid.cellSide*7/2,sHeight-myGrid.cellSide*2,(float)MeasureText("READY",myGrid.cellSide)-15,myGrid.cellSide},"READY"};
-    Button sendButton = {{sWidth-(float)MeasureText("SEND",myGrid.cellSide),sHeight-myGrid.cellSide*2,(float)MeasureText("SEND",myGrid.cellSide)-10,myGrid.cellSide},"SEND"};
-    Button unselectButton = {{sWidth-sendButton.bounds.width-(float)MeasureText("UNSELECT",myGrid.cellSide-10)-myGrid.cellSide/2+10,sHeight-myGrid.cellSide*2,(float)MeasureText("UNSELECT",myGrid.cellSide-10)-20,myGrid.cellSide-10},"UNSELECT"};
+    int bigFont = 80;
+    int btnFont = myGrid.cellSide - 10;
+    int smallFont = myGrid.cellSide - 20;
+    float btnY = sHeight - myGrid.cellSide*2;
+
+    TextButton joinButton = {sWidth/2 - (MeasureText("JOIN", bigFont) + 20)/2.0f, sHeight/2 - 45, bigFont, "JOIN"};
+    TextButton hostButton = {sWidth/2 - (MeasureText("HOST", bigFont) + 20)/2.0f, sHeight/2 + 110, bigFont, "HOST"};
+
+    TextButton readyButton = {sWidth - MeasureText("READY", btnFont) - 30, btnY, btnFont, "READY"};
+    TextButton sendButton = {sWidth - MeasureText("SEND", btnFont) - 30, btnY, btnFont, "SEND"};
+    TextButton unselectButton = {sendButton.bounds.x - MeasureText("UNSELECT", smallFont) - 30, btnY, smallFont, "UNSELECT"};
+
     InitGrid(myGrid);
 
     while (!WindowShouldClose()) {
