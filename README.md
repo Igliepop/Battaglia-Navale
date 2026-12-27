@@ -1,16 +1,39 @@
 # Battaglia Navale
+Welcome to another useless project I'll never touch again.
 
-## MACOS
+## macOS
+For my beloved OS I've prepared something special.
 
-For my beloved os I've prepared something  special.
-To play the game you could build it and run it or you could also download the premade `.pkg` file.
-After downloading the `.pkg` build found in the releases page, and followig the instructions (i know it's hard but try to).
-Now MacOs will scream at you because gready apple developers want you to install THEIR apps, but we can just tell the Gatekepeer to shut the hell up with this command:
-`xattr -c -r ~/Applications/Battaglia Navale.app`
+To play the game you can build and run it yourself, or download the premade `.pkg` file from the Releases page and follow the instructions (I know it's hard, but try).
 
+Now macOS will scream at you because greedy Apple wants you to install THEIR apps, but we can just tell Gatekeeper to shut the hell up with this command:
 
-## LINUX
-## WINDOWS
-## Download the Windows executable
+```bash
+xattr -cr "/Applications/Battaglia Navale.app"
+```
+
+## Linux
+If ur so high and mighty that u use Linux, just build it yourself. (I don't use Arch btw)
+
+## Windows
+If ur cheap ass can't afford a Mac:
 
 Open the repository's **Actions** tab, select the latest successful **Build Windows** run, then download the **BattagliaNavale-windows** artifact from the run's Artifacts section. Extract the downloaded ZIP and run `BattagliaNavale.exe` with the included `resources` folder beside it.
+
+## Special Thanks
+For this project I would like to thank my great companions:
+
+- Claude, for helping me with debugging and creating the LAN connection system and the UDP beacons.
+- Codex CLI, for GitHub, version control and the Windows build.
+- Myself, for the hours I spent on a project that I'll never touch again.
+- Lastly you, mindful reader, who likes to waste their time judging my poorly written code and feels better about themselves because they would've done it better.
+
+## Other Projects
+If you didn't get enough self-confidence from this horrible code, you can see my other abominations:
+
+- link1
+- link2
+
+&nbsp;
+
+Why are you still reading this? Don't u have anything to do?
