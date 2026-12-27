@@ -4,13 +4,16 @@ Welcome to another useless project I'll never touch again.
 ## macOS
 For my beloved OS I've prepared something special.
 
-To play the game you can build and run it yourself, or download the premade `.pkg` file from the Releases page and follow the instructions (I know it's hard, but try).
+To play the game download the `.pkg` file from the Releases page and follow the instructions (I know it's hard, but try).
 
 Now macOS will scream at you because greedy Apple wants you to install THEIR apps, but we can just tell Gatekeeper to shut the hell up with this command:
 
 ```bash
 xattr -cr "/Applications/Battaglia Navale.app"
 ```
+Or you could open the app once, close the warning, then go to **System Settings > Privacy & Security**, scroll down to **Security** and click **Open Anyway**.
+
+If u don't trust that I didn't put a trojan in my executable (you probably shouldn't), just build it yourself.
 
 ## Linux
 If ur so high and mighty that u use Linux, just build it yourself. (I don't use Arch btw)
