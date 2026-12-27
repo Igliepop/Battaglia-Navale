@@ -1,0 +1,29 @@
+name: Build macOS package
+
+on:
+  workflow_call:
+
+jobs:
+  package:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: brew install cmake pkg-config raylib sfml
+
+      - name: Configure and build
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix raylib)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export CMAKE_PREFIX_PATH="$(brew --prefix sfml):${CMAKE_PREFIX_PATH:-}"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+
+      - name: Package application
+        run: bash .github/packaging/package-macos.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-package
+          path: dist/*.pkg
+          if-no-files-found: error
