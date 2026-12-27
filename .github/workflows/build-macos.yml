@@ -17,14 +17,14 @@ jobs:
         run: |
           export PKG_CONFIG_PATH="$(brew --prefix raylib)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           export CMAKE_PREFIX_PATH="$(brew --prefix sfml):${CMAKE_PREFIX_PATH:-}"
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --config Release
+          cmake -S . -B "$RUNNER_TEMP/battaglianavale-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/battaglianavale-build" --config Release
 
       - name: Package application
-        run: bash .github/packaging/package-macos.sh
+        run: BUILD_DIR="$RUNNER_TEMP/battaglianavale-build" DIST_DIR="$RUNNER_TEMP/battaglianavale-dist" bash .github/packaging/package-macos.sh
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-package
-          path: dist/*.pkg
+          path: ${{ runner.temp }}/battaglianavale-dist/*.pkg
           if-no-files-found: error

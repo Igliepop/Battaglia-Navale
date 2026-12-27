@@ -45,21 +45,21 @@ jobs:
 
       - name: Configure
         run: >-
-          cmake -S . -B build
+          cmake -S . -B "$env:RUNNER_TEMP/battaglianavale-build"
           -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           -DVCPKG_TARGET_TRIPLET=x64-windows-static-release
           -DVCPKG_OVERLAY_TRIPLETS="$env:GITHUB_WORKSPACE/.github/vcpkg-triplets"
           -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build "$env:RUNNER_TEMP/battaglianavale-build" --config Release
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: BattagliaNavale-windows
           path: |
-            build/Release/BattagliaNavale.exe
-            build/Release/resources/
+            ${{ runner.temp }}/battaglianavale-build/Release/BattagliaNavale.exe
+            ${{ runner.temp }}/battaglianavale-build/Release/resources/
           if-no-files-found: error
 

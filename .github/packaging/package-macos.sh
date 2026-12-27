@@ -1,9 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
-app="$PWD/dist/Battaglia Navale.app"
+build_dir="${BUILD_DIR:-build}"
+dist_dir="${DIST_DIR:-dist}"
+mkdir -p "$dist_dir"
+dist_dir="$(cd "$dist_dir" && pwd)"
+app="$dist_dir/Battaglia Navale.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp build/BattagliaNavale "$app/Contents/MacOS/BattagliaNavale"
+cp "$build_dir/BattagliaNavale" "$app/Contents/MacOS/BattagliaNavale"
 cp -R resources "$app/Contents/Resources/"
 
 cat > "$app/Contents/Info.plist" <<'PLIST'
@@ -37,4 +41,4 @@ codesign --force --deep --sign - "$app"
 
 pkgbuild --component "$app" --install-location /Applications \
   --identifier com.igliepop.battaglianavale.pkg --version 1.0 \
-  "dist/BattagliaNavale-macOS-$(uname -m)-build-${GITHUB_RUN_NUMBER:-local}.pkg"
+  "$dist_dir/BattagliaNavale-macOS-$(uname -m)-build-${GITHUB_RUN_NUMBER:-local}.pkg"
