@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: build-${{ github.run_number }}
+          RELEASE_TAG: v.0.2.${{ github.run_number }}-beta
         run: |
           (cd windows && zip -r "../BattagliaNavale-Windows-x64-$RELEASE_TAG.zip" .)
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -48,5 +48,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: build-${{ github.run_number }}
+          RELEASE_TAG: v.0.2.${{ github.run_number }}-beta
         run: gh release upload "$RELEASE_TAG" macos/*.pkg --clobber
