@@ -2,6 +2,10 @@ name: Build and publish releases
 
 on:
   push:
+    branches:
+      - "**"
+    paths:
+      - main.cpp
   workflow_dispatch:
 
 jobs:
