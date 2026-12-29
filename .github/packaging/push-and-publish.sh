@@ -51,15 +51,30 @@ if (( ${#packages[@]} != 1 )); then
     echo "Expected exactly one macOS package." >&2
     exit 1
 fi
-package="$root/dist/BattagliaNavale-macOS-$(uname -m)-${sha:0:12}.pkg"
+# Read the workflow run number without waiting for the Windows build.
+run_number=""
+for ((i=0; i<12; i++)); do
+    run_number="$(gh api --method GET "repos/$repo/actions/workflows/release.yml/runs" \
+        -f "head_sha=$sha" -f "branch=$branch" -f event=push -f per_page=20 \
+        --jq '.workflow_runs[0].run_number // empty')"
+    [[ -n "$run_number" ]] && break
+    sleep 5
+done
+if [[ -z "$run_number" ]]; then
+    package="$root/dist/BattagliaNavale-macOS-$(uname -m)-${sha:0:12}.pkg"
+    cp "${packages[0]}" "$package"
+    echo "No release workflow run found. Package saved to $package" >&2
+    exit 1
+fi
+
+tag="v.0.2.$run_number-beta"
+package="$root/dist/BattagliaNavale-macOS-$(uname -m)-$tag.pkg"
 cp "${packages[0]}" "$package"
 echo "Package saved to $package"
 
-# Share a commit-based release with the Windows workflow, if it is running.
-tag="v0.2-${sha:0:12}-beta"
 if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
     gh release create "$tag" --repo "$repo" --target "$sha" \
-        --title "Battaglia Navale ${sha:0:12}" \
+        --title "Battaglia Navale $tag" \
         --notes "Build for $sha." --prerelease || {
             # Another publisher may have created the release concurrently.
             gh release view "$tag" --repo "$repo" >/dev/null
