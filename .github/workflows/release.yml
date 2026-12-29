@@ -38,15 +38,42 @@ jobs:
             gh release create "$RELEASE_TAG" BattagliaNavale-Windows-x64-*.zip --target "$GITHUB_SHA" --title "Battaglia Navale build $GITHUB_RUN_NUMBER" --notes "Build for $GITHUB_SHA. The macOS installer is attached when its build succeeds." --prerelease
           fi
 
+  macos_fallback:
+    needs: macos
+    if: ${{ always() && needs.macos.result == 'failure' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'workflow_dispatch') }}
+    runs-on: [self-hosted, macOS, battaglianavale-macos]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and package on the Mac
+        shell: bash
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          export PKG_CONFIG_PATH="$(brew --prefix raylib)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export CMAKE_PREFIX_PATH="$(brew --prefix sfml):${CMAKE_PREFIX_PATH:-}"
+          export BUILD_DIR="$RUNNER_TEMP/battaglianavale-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-build"
+          export DIST_DIR="$RUNNER_TEMP/battaglianavale-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-dist"
+          cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$BUILD_DIR" --config Release
+          bash .github/packaging/package-macos.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-package-local
+          path: ${{ runner.temp }}/battaglianavale-${{ github.run_id }}-${{ github.run_attempt }}-dist/*.pkg
+          if-no-files-found: error
+
   publish-macos:
-    needs: [macos, release]
+    needs: [macos, macos_fallback, release]
+    if: ${{ always() && needs.release.result == 'success' && (needs.macos.result == 'success' || needs.macos_fallback.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: macos-package
+          name: ${{ needs.macos.result == 'success' && 'macos-package' || 'macos-package-local' }}
           path: macos
       - name: Attach macOS installer
         env:

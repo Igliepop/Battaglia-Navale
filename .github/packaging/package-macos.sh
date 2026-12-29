@@ -9,6 +9,7 @@ app="$dist_dir/Battaglia Navale.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$build_dir/BattagliaNavale" "$app/Contents/MacOS/BattagliaNavale"
 cp -R resources "$app/Contents/Resources/"
+cp resources/BNicon.icns "$app/Contents/Resources/BNicon.icns"
 
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -19,6 +20,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <string>BattagliaNavale</string>
   <key>CFBundleIdentifier</key><string>com.igliepop.battaglianavale</string>
   <key>CFBundleName</key><string>Battaglia Navale</string>
+  <key>CFBundleIconFile</key><string>BNicon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>

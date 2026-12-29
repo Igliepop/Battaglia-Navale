@@ -74,6 +74,7 @@ public:
     int x = -1, y = -1;
 
     vector2(int x = -1, int y = -1) : x(x), y(y) {}
+
     bool operator== (const vector2& other) const {
         return x == other.x && y == other.y;
     }
@@ -119,7 +120,7 @@ public:
                 if (grid[i][j] == 'h') {
                     DrawRectangle(cx,cy,round(cellSide),round(cellSide),highlightColor);
                 }
-                DrawText(TextFormat("%c",grid[i][j]), cx + 4, cy + 4, 14, BLACK);
+                if (debug) DrawText(TextFormat("%c",grid[i][j]), cx + 4, cy + 4, 14, BLACK);
                 /*
                 if (i==0) DrawText(TextFormat("%c",char(65+j)), cx + - cellSide, cy , cellSide, BLACK);
                 if (j==0) DrawText(TextFormat("%d",i+1), cx + 10 , cy - cellSide , cellSide, BLACK);
@@ -152,11 +153,25 @@ public:
         float thick = max(2.0f, cellSide * 0.1f);
         for (int i = 0; i < 10; i++) {
             if (sunkLines[i][0] != vector2(-1,-1) && sunkLines[i][1] != vector2(-1,-1)) {
-                float x1 = startX + cellSide * (sunkLines[i][0].x + 0.2f);
-                float y1 = startY + cellSide * (sunkLines[i][0].y + 0.5f);
+                float x1 ;
+                float y1 ;
+                float x2 ;
+                float y2 ;
+                if (sunkLines[i][0].y == sunkLines[i][1].y) //boat horizontal
+                {
+                    x1 = startX + cellSide * (sunkLines[i][0].x + 0.2f);
+                    y1 = startY + cellSide * (sunkLines[i][0].y + 0.5f);
 
-                float x2 = startX + cellSide * (sunkLines[i][1].x + 0.8f);
-                float y2 = startY + cellSide * (sunkLines[i][1].y + 0.5f);
+                    x2 = startX + cellSide * (sunkLines[i][1].x + 0.8f);
+                    y2 = startY + cellSide * (sunkLines[i][1].y + 0.5f);
+                }
+                else {
+                   x1 = startX + cellSide * (sunkLines[i][0].x + 0.5f);
+                   y1 = startY + cellSide * (sunkLines[i][0].y + 0.2f);
+
+                   x2 = startX + cellSide * (sunkLines[i][1].x + 0.5f);
+                   y2 = startY + cellSide * (sunkLines[i][1].y + 0.8f);
+                }
 
                 DrawLineEx({x1, y1}, {x2, y2}, thick, GREEN);
             }
@@ -1104,10 +1119,8 @@ int main() {
             lastBeacon = -1;
             counter = 0;
 
-            won = false;
-            lost = false;
-
             sock.disconnect();
+            disconnected = false;
 
         }
             if (menu) {
