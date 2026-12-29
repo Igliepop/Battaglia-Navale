@@ -28,6 +28,7 @@ For this project I would like to thank my great companions:
 
 - Claude, for helping me with debugging and creating the LAN connection system and the UDP beacons.
 - Codex CLI, for GitHub, version control and the Windows build.
+- Nano Banana 3 for boat assets and game icon
 - Myself, for the hours I spent on a project that I'll never touch again.
 - Lastly you, mindful reader, who likes to waste their time judging my poorly written code to feel better about themselves because they would've done it better.
 
