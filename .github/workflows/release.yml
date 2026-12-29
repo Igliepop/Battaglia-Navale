@@ -26,11 +26,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: v.0.2.${{ github.run_number }}-beta
         run: |
+          RELEASE_TAG="v0.2-${GITHUB_SHA:0:12}-beta"
           (cd windows && zip -r "../BattagliaNavale-Windows-x64-$RELEASE_TAG.zip" .)
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" BattagliaNavale-Windows-x64-*.zip --clobber
-          else
-            gh release create "$RELEASE_TAG" BattagliaNavale-Windows-x64-*.zip --target "$GITHUB_SHA" --title "Battaglia Navale build $GITHUB_RUN_NUMBER" --notes "Build for $GITHUB_SHA. The macOS installer can be attached by the local publishing script." --prerelease
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "Battaglia Navale ${GITHUB_SHA:0:12}" --notes "Build for $GITHUB_SHA." --prerelease || gh release view "$RELEASE_TAG" >/dev/null
           fi
+          gh release upload "$RELEASE_TAG" "BattagliaNavale-Windows-x64-$RELEASE_TAG.zip" --clobber
